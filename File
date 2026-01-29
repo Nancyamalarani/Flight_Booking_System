@@ -1,0 +1,283 @@
+import java.util.*;
+
+// ----- Inheritance example ----
+class User {
+    private String name;
+    private String email;
+
+    public User(String name, String email) {
+        this.name = name;
+        this.email = email;
+    }
+
+    // encapsulation (getters)
+    public String getName() { return name; }
+    public String getEmail() { return email; }
+}
+
+class Passenger extends User {
+    private String phone;
+
+    public Passenger(String name, String email, String phone) {
+        super(name, email);
+        this.phone = phone;
+    }
+
+    public String getPhone() { return phone; }
+}
+
+// ----- Model classes -----
+class Flight {
+    private String flightId;
+    private String from;
+    private String to;
+    private String date;      
+    private int availableSeats;
+    private double price;
+
+    public Flight(String flightId, String from, String to, String date, int seats, double price) {
+        this.flightId = flightId;
+        this.from = from;
+        this.to = to;
+        this.date = date;
+        this.availableSeats = seats;
+        this.price = price;
+    }
+
+    public String getFlightId() { return flightId; }
+    public String getFrom() { return from; }
+    public String getTo() { return to; }
+    public String getDate() { return date; }
+    public int getAvailableSeats() { return availableSeats; }
+    public double getPrice() { return price; }
+
+    public boolean bookSeats(int count) {
+        if (count <= 0) return false;
+        if (count <= availableSeats) {
+            availableSeats -= count;
+            return true;
+        }
+        return false;
+    }
+
+    public void cancelSeats(int count) {
+        if (count > 0) availableSeats += count;
+    }
+
+    @Override
+    public String toString() {
+        return String.format("%s | %s -> %s | %s | Seats: %d | ₹%.2f",
+                flightId, from, to, date, availableSeats, price);
+    }
+}
+
+class Booking {
+    private String bookingId;
+    private Passenger passenger;
+    private Flight flight;
+    private int seatsBooked;
+    private double totalAmount;
+
+    public Booking(String bookingId, Passenger passenger, Flight flight, int seatsBooked) {
+        this.bookingId = bookingId;
+        this.passenger = passenger;
+        this.flight = flight;
+        this.seatsBooked = seatsBooked;
+        this.totalAmount = seatsBooked * flight.getPrice();
+    }
+
+    public String getBookingId() { return bookingId; }
+    public Passenger getPassenger() { return passenger; }
+    public Flight getFlight() { return flight; }
+    public int getSeatsBooked() { return seatsBooked; }
+    public double getTotalAmount() { return totalAmount; }
+
+    @Override
+    public String toString() {
+        return String.format("BookingID: %s | %s | Flight: %s | Seats: %d | Total: ₹%.2f",
+                bookingId, passenger.getName(), flight.getFlightId(), seatsBooked, totalAmount);
+    }
+}
+
+// ----- Service class (business logic) -----
+class BookingService {
+    private Map<String, Flight> flights = new HashMap<>();
+    private Map<String, Booking> bookings = new HashMap<>();
+    private int bookingCounter = 1001;
+
+    public BookingService() {
+        // sample flight data (for interview demo)
+        addFlight(new Flight("AI101", "Chennai", "Delhi", "10-02-2026", 50, 6500));
+        addFlight(new Flight("AI102", "Chennai", "Mumbai", "10-02-2026", 35, 5200));
+        addFlight(new Flight("IN201", "Coimbatore", "Bangalore", "11-02-2026", 20, 2400));
+        addFlight(new Flight("SJ301", "Delhi", "Kolkata", "12-02-2026", 40, 4800));
+    }
+
+    public void addFlight(Flight f) {
+        flights.put(f.getFlightId(), f);
+    }
+
+    public void showAllFlights() {
+        if (flights.isEmpty()) {
+            System.out.println("No flights available");
+            return;
+        }
+        System.out.println("\n--- Available Flights ---");
+        for (Flight f : flights.values()) {
+            System.out.println(f);
+        }
+    }
+
+    public List<Flight> searchFlights(String from, String to, String date) {
+        List<Flight> result = new ArrayList<>();
+        for (Flight f : flights.values()) {
+            if (f.getFrom().equalsIgnoreCase(from)
+                    && f.getTo().equalsIgnoreCase(to)
+                    && f.getDate().equalsIgnoreCase(date)) {
+                result.add(f);
+            }
+        }
+        return result;
+    }
+
+    public Booking bookTicket(Passenger passenger, String flightId, int seats) {
+        Flight f = flights.get(flightId);
+        if (f == null) {
+            System.out.println("Flight not found");
+            return null;
+        }
+
+        if (f.getAvailableSeats() == 0) {
+            System.out.println("No seats available");
+            return null;
+        }
+
+        if (!f.bookSeats(seats)) {
+            System.out.println("Booking failed (insufficient seats or invalid seats)");
+            return null;
+        }
+
+        String bookingId = "BK" + (bookingCounter++);
+        Booking b = new Booking(bookingId, passenger, f, seats);
+        bookings.put(bookingId, b);
+
+        return b;
+    }
+
+    public boolean cancelBooking(String bookingId) {
+        Booking b = bookings.get(bookingId);
+        if (b == null) {
+            System.out.println("Booking ID not found");
+            return false;
+        }
+
+        // restore seats
+        b.getFlight().cancelSeats(b.getSeatsBooked());
+        bookings.remove(bookingId);
+        return true;
+    }
+
+    public void showAllBookings() {
+        if (bookings.isEmpty()) {
+            System.out.println("No bookings found");
+            return;
+        }
+        System.out.println("\n--- Bookings ---");
+        for (Booking b : bookings.values()) {
+            System.out.println(b);
+        }
+    }
+}
+
+// ----- Main class -----
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        BookingService service = new BookingService();
+
+        while (true) {
+            System.out.println("\n===== FLIGHT TICKET BOOKING SYSTEM =====");
+            System.out.println("1. Show All Flights");
+            System.out.println("2. Search Flights");
+            System.out.println("3. Book Ticket");
+            System.out.println("4. Cancel Booking");
+            System.out.println("5. View Bookings");
+            System.out.println("0. Exit");
+            System.out.print("Enter choice: ");
+
+            int ch = sc.nextInt();
+            sc.nextLine();
+
+            if (ch == 0) {
+                System.out.println("Thank you!");
+                break;
+            }
+
+            switch (ch) {
+                case 1:
+                    service.showAllFlights();
+                    break;
+
+                case 2: {
+                    System.out.print("From: ");
+                    String from = sc.nextLine();
+                    System.out.print("To: ");
+                    String to = sc.nextLine();
+                    System.out.print("Date (dd-mm-yyyy): ");
+                    String date = sc.nextLine();
+
+                    List<Flight> found = service.searchFlights(from, to, date);
+                    if (found.isEmpty()) {
+                        System.out.println("No flights found for your search");
+                    } else {
+                        System.out.println("\n--- Search Results ---");
+                        for (Flight f : found) System.out.println(f);
+                    }
+                    break;
+                }
+
+                case 3: {
+                    System.out.print("Passenger Name: ");
+                    String name = sc.nextLine();
+                    System.out.print("Email: ");
+                    String email = sc.nextLine();
+                    System.out.print("Phone: ");
+                    String phone = sc.nextLine();
+
+                    Passenger passenger = new Passenger(name, email, phone);
+
+                    System.out.print("Enter Flight ID: ");
+                    String flightId = sc.nextLine();
+                    System.out.print("Seats to Book: ");
+                    int seats = sc.nextInt();
+                    sc.nextLine();
+
+                    Booking b = service.bookTicket(passenger, flightId, seats);
+                    if (b != null) {
+                        System.out.println("Booking Successful!");
+                        System.out.println(b);
+                    }
+                    break;
+                }
+
+                case 4: {
+                    System.out.print("Enter Booking ID: ");
+                    String bookingId = sc.nextLine();
+                    if (service.cancelBooking(bookingId)) {
+                        System.out.println("Booking cancelled successfully");
+                    }
+                    break;
+                }
+
+                case 5:
+                    service.showAllBookings();
+                    break;
+
+                default:
+                    System.out.println("Invalid choice");
+            }
+        }
+
+        sc.close();
+    }
+}
